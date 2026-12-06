@@ -826,6 +826,27 @@ const DAYS = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
 function WO(name, short, focus, items){ return {name, short, focus, items: items.map(([ex, sets, reps, rest]) => ({ex, sets, reps, rest}))}; }
 
 const SPLITS = [
+  { id: "pplul", name: "Push / Pull / Legs / Upper / Lower", em: "🛡️", level: "Hero build · 60 min", days: 5,
+    desc: "Five tight, one-hour sessions built for a superhero V-taper: upper chest, round 3D shoulders, wide lats and big arms on top of strong, athletic legs. Every muscle gets hit about twice a week. Add reps first, then weight.",
+    workouts: {
+      h_push: WO("Push", "PUSH", "Upper chest · Shoulders · Triceps", [
+        ["incline_db",4,"6–8",150],["db_shoulder_press",3,"6–10",120],["low_high_fly",3,"10–15",60],
+        ["cable_lateral",4,"12–20",45],["oh_rope_ext",3,"10–12",60],["rope_pushdown",2,"12–15",45]]),
+      h_pull: WO("Pull", "PULL", "Lats · Upper back · Rear delts · Biceps", [
+        ["pullup",4,"6–10",150],["db_cs_row",3,"8–12",120],["one_arm_pulldown",3,"10–12",75],
+        ["reverse_pec_deck",3,"15–20",45],["incline_curl",3,"8–12",60],["hammer_curl",2,"10–12",60]]),
+      h_legs: WO("Legs", "LEGS", "Quads · Hamstrings · Calves · Abs", [
+        ["back_squat",4,"5–8",180],["rdl",3,"6–10",150],["bss",2,"8–10/leg",90],
+        ["seated_leg_curl",3,"10–15",60],["standing_calf",3,"10–15",60],["hanging_leg_raise",3,"10–15",60]]),
+      h_upper: WO("Upper", "UPPER", "Chest · Back · Delts · arm superset", [
+        ["incline_bb",3,"6–10",120],["lat_pulldown",3,"8–12",90],["seated_row",3,"10–12",90],
+        ["db_lateral",4,"12–20",45],["ez_curl",3,"10–12",0],["skullcrusher",3,"10–12",75],["face_pull",2,"15–20",45]]),
+      h_lower: WO("Lower", "LOWER", "Posterior chain · Quads · Calves · Abs", [
+        ["trap_dl",3,"5–8",150],["leg_press",3,"10–12",120],["lying_leg_curl",3,"10–12",60],
+        ["leg_ext",2,"12–15",60],["seated_calf",3,"12–20",45],["cable_crunch",3,"12–15",45]])
+    },
+    schedule: ["h_push","h_pull","h_legs","rest","h_upper","h_lower","rest"] },
+
   { id: "ulc", name: "Upper / Lower / Core", em: "🎯", level: "All levels", days: 5,
     desc: "Three focused days: a heavy upper session, a heavy lower session and a dedicated core + conditioning day. Run it twice a week for lots of practice on the big lifts.",
     workouts: {
@@ -1124,6 +1145,19 @@ function videoUrl(ex){
 function hasVideo(ex){ return !!(ex.url || ex.yt); }
 const DEF_ITEM = {wr: {sets: 3, reps: "8–12", rest: 90}, bw: {sets: 3, reps: "8–15", rest: 60}, time: {sets: 3, reps: "30–45s", rest: 60}, cardio: {sets: 1, reps: "20 min", rest: 0}};
 function newItem(exId){ const d = DEF_ITEM[getEx(exId).t] || DEF_ITEM.wr; return {ex: exId, sets: d.sets, reps: d.reps, rest: d.rest}; }
+// rough session length: ~8 min warm-up + each set's work + rest, rounded to 5 min
+function woMinutes(wo){
+  let s = 8 * 60;
+  for (const it of wo.items){
+    const t = getEx(it.ex).t, n = parseFloat(String(it.reps).match(/\d+(\.\d+)?/)?.[0]) || 0;
+    let work = 45;
+    if (t === "time") work = /min/i.test(it.reps) ? n * 60 : (n || 40);
+    else if (t === "cardio") work = (n || 20) * 60;
+    if (/\/(leg|side)/i.test(it.reps)) work *= 2;
+    s += it.sets * (work + (it.rest || 0));
+  }
+  return Math.max(10, Math.round(s / 300) * 5);
+}
 
 // ─── persistence + migration ───
 function applyState(d){
@@ -2105,7 +2139,7 @@ function todayWorkoutCard(wk){
       <div class="grow">
         <div class="hero-eyebrow">Today${moved ? ' · moved here' : ''}</div>
         <div class="hero-label">${esc(wo.name)}</div>
-        <div class="hero-meta">${wo.items.length} exercises · ${p.done ? `${p.done}/${p.total} sets · ${fmtNum(dayVolume(tk))} ${U()}` : `${p.total} sets`}</div>
+        <div class="hero-meta">${wo.items.length} exercises · ${p.done ? `${p.done}/${p.total} sets · ${fmtNum(dayVolume(tk))} ${U()}` : `${p.total} sets · ~${woMinutes(wo)} min`}</div>
       </div>
       ${simpleRing(pct, allDone ? "#30D158" : "#FF375F", 64)}
     </div>
@@ -2244,7 +2278,7 @@ function renderTrain(){
       <div class="grow">
         <div class="hero-eyebrow">${esc(wo.focus || "Workout")}</div>
         <div class="hero-label" style="font-size:25px">${esc(wo.name)}</div>
-        <div class="hero-meta">${p.done} of ${p.total} sets${vol ? ` · ${fmtNum(vol)} ${U()}` : ""}${mins ? ` · ${mins} min` : ""}${S.gyms.length > 1 ? ` · ${esc(gymName(S.currentGym))}` : ""}</div>
+        <div class="hero-meta">${p.done} of ${p.total} sets${vol ? ` · ${fmtNum(vol)} ${U()}` : ""}${mins ? ` · ${mins} min` : ` · ~${woMinutes(wo)} min`}${S.gyms.length > 1 ? ` · ${esc(gymName(S.currentGym))}` : ""}</div>
       </div>
       ${simpleRing(pct, pct >= 100 ? "#30D158" : "#FF375F", 56)}
     </div>
@@ -3045,7 +3079,7 @@ function openSplitPicker(){
 }
 function openSplitPreview(id){
   const sp = SPLITS.find(s => s.id === id);
-  const list = Object.values(sp.workouts).map(wo => `<div class="wolist-i"><b>${esc(wo.name)}</b>
+  const list = Object.values(sp.workouts).map(wo => `<div class="wolist-i"><b>${esc(wo.name)}</b> <span class="chip" style="float:right">~${woMinutes(wo)} min</span>
     <div>${wo.items.map(it => `${esc(getEx(it.ex).n)} <span style="color:var(--faint)">${it.sets}×${esc(it.reps)}</span>`).join(" · ")}</div></div>`).join("");
   openSheet(`${sheetHead(`${sp.em} ${sp.level}`, esc(sp.name))}
     <div class="sub">${sp.desc}</div>
